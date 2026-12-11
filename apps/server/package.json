@@ -1,0 +1,28 @@
+{
+  "name": "@duoboard/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --env-file-if-exists=../../.env --import tsx --watch src/index.ts",
+    "build": "tsc --project tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@duoboard/shared": "*",
+    "better-sqlite3": "13.2.0",
+    "fastify": "5.12.8",
+    "pino": "10.4.0",
+    "socket.io": "4.8.4",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "9.6.0",
+    "@types/node": "26.6.11",
+    "socket.io-client": "4.8.4",
+    "tsx": "4.21.0",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}

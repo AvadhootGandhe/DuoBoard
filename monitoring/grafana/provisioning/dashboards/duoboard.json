@@ -1,0 +1,103 @@
+{
+  "id": null,
+  "uid": "duoboard-local",
+  "title": "DuoBoard Backend",
+  "tags": ["duoboard", "local"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1, "type": "timeseries", "title": "HTTP requests / second",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [{ "expr": "sum by (status) (rate(duoboard_http_requests_total[5m]))", "legendFormat": "{{status}}", "refId": "A" }]
+    },
+    {
+      "id": 2, "type": "stat", "title": "HTTP error rate",
+      "gridPos": { "h": 8, "w": 6, "x": 12, "y": 0 },
+      "targets": [{ "expr": "sum(rate(duoboard_http_requests_total{status=~\"4..|5..\"}[5m])) / clamp_min(sum(rate(duoboard_http_requests_total[5m])), 1)", "legendFormat": "error fraction", "refId": "A" }],
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1 }, "overrides": [] }
+    },
+    {
+      "id": 3, "type": "timeseries", "title": "HTTP latency p50 / p95 / p99",
+      "gridPos": { "h": 8, "w": 6, "x": 18, "y": 0 },
+      "targets": [
+        { "expr": "histogram_quantile(0.50, sum by (le) (rate(duoboard_http_request_duration_seconds_bucket[5m])))", "legendFormat": "p50", "refId": "A" },
+        { "expr": "histogram_quantile(0.95, sum by (le) (rate(duoboard_http_request_duration_seconds_bucket[5m])))", "legendFormat": "p95", "refId": "B" },
+        { "expr": "histogram_quantile(0.99, sum by (le) (rate(duoboard_http_request_duration_seconds_bucket[5m])))", "legendFormat": "p99", "refId": "C" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] }
+    },
+    {
+      "id": 4, "type": "timeseries", "title": "WebSocket connections and failures",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "targets": [
+        { "expr": "duoboard_websocket_connections", "legendFormat": "active", "refId": "A" },
+        { "expr": "sum(rate(duoboard_websocket_connection_failures_total[5m]))", "legendFormat": "failed connections/s", "refId": "B" },
+        { "expr": "sum(rate(duoboard_websocket_disconnections_total[5m]))", "legendFormat": "disconnects/s", "refId": "C" },
+        { "expr": "sum(rate(duoboard_websocket_reconnections_total[5m]))", "legendFormat": "reconnections/s", "refId": "D" }
+      ]
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "Board operations",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "targets": [
+        { "expr": "sum by (operation, result) (rate(duoboard_board_operations_total[5m]))", "legendFormat": "{{operation}} · {{result}}", "refId": "A" },
+        { "expr": "sum(rate(duoboard_offline_replay_failures_total[5m]))", "legendFormat": "offline replay failures/s", "refId": "B" }
+      ]
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "Synchronization latency p50 / p95 / p99",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "targets": [
+        { "expr": "histogram_quantile(0.50, sum by (le) (rate(duoboard_board_sync_duration_seconds_bucket[5m])))", "legendFormat": "p50", "refId": "A" },
+        { "expr": "histogram_quantile(0.95, sum by (le) (rate(duoboard_board_sync_duration_seconds_bucket[5m])))", "legendFormat": "p95", "refId": "B" },
+        { "expr": "histogram_quantile(0.99, sum by (le) (rate(duoboard_board_sync_duration_seconds_bucket[5m])))", "legendFormat": "p99", "refId": "C" },
+        { "expr": "sum(rate(duoboard_board_sync_failures_total[5m]))", "legendFormat": "failures/s", "refId": "D" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] }
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "SQLite query latency and failures",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "targets": [
+        { "expr": "histogram_quantile(0.50, sum by (le) (rate(duoboard_database_query_duration_seconds_bucket[5m])))", "legendFormat": "p50", "refId": "A" },
+        { "expr": "histogram_quantile(0.95, sum by (le) (rate(duoboard_database_query_duration_seconds_bucket[5m])))", "legendFormat": "p95", "refId": "B" },
+        { "expr": "histogram_quantile(0.99, sum by (le) (rate(duoboard_database_query_duration_seconds_bucket[5m])))", "legendFormat": "p99", "refId": "C" },
+        { "expr": "sum(rate(duoboard_database_failures_total[5m]))", "legendFormat": "failures/s", "refId": "D" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] }
+    },
+    {
+      "id": 8, "type": "timeseries", "title": "Redis cache",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 24 },
+      "targets": [
+        { "expr": "sum(rate(duoboard_cache_hits_total[5m])) / clamp_min(sum(rate(duoboard_cache_hits_total[5m])) + sum(rate(duoboard_cache_misses_total[5m])), 0.000001)", "legendFormat": "hit ratio", "refId": "A" },
+        { "expr": "sum(rate(duoboard_cache_failures_total[5m]))", "legendFormat": "failures/s", "refId": "B" },
+        { "expr": "sum(rate(duoboard_database_fallbacks_total[5m]))", "legendFormat": "SQLite fallback/s", "refId": "C" },
+        { "expr": "sum(rate(duoboard_cache_invalidations_total[5m]))", "legendFormat": "invalidations/s", "refId": "D" },
+        { "expr": "histogram_quantile(0.50, sum by (le) (rate(duoboard_cache_lookup_duration_seconds_bucket[5m])))", "legendFormat": "lookup p50", "refId": "E" },
+        { "expr": "histogram_quantile(0.95, sum by (le) (rate(duoboard_cache_lookup_duration_seconds_bucket[5m])))", "legendFormat": "lookup p95", "refId": "F" },
+        { "expr": "histogram_quantile(0.99, sum by (le) (rate(duoboard_cache_lookup_duration_seconds_bucket[5m])))", "legendFormat": "lookup p99", "refId": "G" }
+      ]
+    },
+    {
+      "id": 9, "type": "timeseries", "title": "Backend CPU and memory",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 24 },
+      "targets": [
+        { "expr": "rate(duoboard_process_cpu_seconds_total[1m])", "legendFormat": "CPU cores", "refId": "A" },
+        { "expr": "duoboard_process_resident_memory_bytes", "legendFormat": "resident memory", "refId": "B" }
+      ]
+    },
+    {
+      "id": 10, "type": "timeseries", "title": "Unexpected exceptions and invalid snapshots",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 32 },
+      "targets": [
+        { "expr": "sum(rate(duoboard_backend_exceptions_total[5m]))", "legendFormat": "exceptions/s", "refId": "A" },
+        { "expr": "sum(rate(duoboard_snapshot_failures_total[5m]))", "legendFormat": "snapshot failures/s", "refId": "B" }
+      ]
+    }
+  ]
+}
