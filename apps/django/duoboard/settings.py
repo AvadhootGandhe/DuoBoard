@@ -15,7 +15,9 @@ ALLOWED_HOSTS = [
 ]
 _origin_parts = urlsplit(os.environ.get("APP_ORIGIN", "http://localhost:5173"))
 APP_ORIGIN = urlunsplit((_origin_parts.scheme, _origin_parts.netloc, "", "", ""))
-DB_PATH = ":memory:"
+DB_PATH = os.environ.get("DB_PATH", str(BASE_DIR.parent.parent / ".data" / "duoboard.sqlite3"))
+if DB_PATH != ":memory:":
+    Path(DB_PATH).parent.mkdir(parents=True, exist_ok=True)
 
 INSTALLED_APPS = [
     "django.contrib.contenttypes",
