@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Navigate, useParams } from "react-router-dom";
 import type { Tool } from "@duoboard/shared";
 import { BoardCanvas } from "../board/BoardCanvas";
@@ -6,6 +6,8 @@ import { BoardHeader } from "../board/BoardHeader";
 import { BoardToolbar } from "../board/BoardToolbar";
 import { useLocalBoard } from "../board/useLocalBoard";
 import { COLORS } from "../board/config";
+import { BoardTour } from "../tour/BoardTour";
+import { hasSeenTour, markTourSeen } from "../tour/tourStorage";
 
 export default function BoardPage() {
   const { roomId = "" } = useParams();
@@ -13,6 +15,17 @@ export default function BoardPage() {
   const [color, setColor] = useState(COLORS[0] ?? "#20242c");
   const [width, setWidth] = useState(4);
   const board = useLocalBoard(roomId);
+  const [tourOpen, setTourOpen] = useState(false);
+  const boardReady = board.connection !== "connecting";
+
+  useEffect(() => {
+    if (boardReady && !hasSeenTour()) setTourOpen(true);
+  }, [boardReady]);
+
+  const closeTour = () => {
+    markTourSeen();
+    setTourOpen(false);
+  };
 
   if (!/^[A-Za-z0-9_-]{22}$/.test(roomId)) return <Navigate to="/" replace />;
 
@@ -22,6 +35,7 @@ export default function BoardPage() {
         roomId={roomId}
         connection={board.connection}
         peerConnected={board.peerConnected}
+        onShowTour={() => setTourOpen(true)}
       />
       <div className="board-workspace">
         <BoardToolbar
@@ -58,7 +72,7 @@ export default function BoardPage() {
           hideCursor={board.hideCursor}
         />
       </div>
-      <div className={`board-status ${board.connection}`}>
+      <div className={`board-status ${board.connection}`} data-tour="status">
         <span className="status-dot" aria-hidden="true" />
         <span role="status">
           {board.connection === "connected"
@@ -83,6 +97,9 @@ export default function BoardPage() {
         )}
         {board.error && <span className="board-error" role="alert">{board.error}</span>}
       </div>
+      {tourOpen && boardReady && (
+        <BoardTour roomId={roomId} peerConnected={board.peerConnected} onClose={closeTour} />
+      )}
     </main>
   );
 }

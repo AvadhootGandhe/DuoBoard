@@ -14,6 +14,36 @@ async function canvasAlpha(page: Page, x: number, y: number): Promise<number> {
   }, { x, y });
 }
 
+test.beforeEach(async ({ page }, testInfo) => {
+  // Keep the first-run tour from covering the board in tests that aren't about it.
+  if (testInfo.title.includes("tour")) return;
+  await page.addInitScript(() => localStorage.setItem("duoboard:tour-done", "1"));
+});
+
+test("first-run tour walks to the share step and reacts when a friend joins", async ({ browser, page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /create.*board/i }).click();
+  await expect(page).toHaveURL(/\/b\/[A-Za-z0-9_-]{22}$/);
+
+  const tour = page.getByRole("dialog", { name: /pick a tool/i });
+  await expect(tour).toBeVisible();
+  for (let i = 0; i < 4; i += 1) await page.getByRole("button", { name: "Next" }).click();
+  await expect(page.getByRole("dialog", { name: /invite a friend/i })).toBeVisible();
+  await page.getByRole("button", { name: "Next" }).click();
+
+  const guestContext = await browser.newContext();
+  const guestPage = await guestContext.newPage();
+  await guestPage.goto(page.url());
+  await expect(page.getByRole("dialog", { name: /it works/i })).toBeVisible();
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await page.reload();
+  await expect(page.locator(".board-status")).toContainText(/connected/i);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await guestContext.close();
+});
+
 test("two people join a board and receive a live stroke", async ({ browser, page }) => {
   await page.goto("/");
   const createBoard = page.getByRole("button", { name: /create.*board/i });

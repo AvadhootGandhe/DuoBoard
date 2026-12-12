@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { Logo } from "../components/Logo";
+import { copyBoardLink } from "./shareLink";
 
-export function BoardHeader({ roomId, connection, peerConnected }: {
+export function BoardHeader({ roomId, connection, peerConnected, onShowTour }: {
   roomId: string;
+  onShowTour: () => void;
   connection: "connecting" | "connected" | "disconnected" | "error";
   peerConnected: boolean;
 }) {
@@ -10,12 +12,11 @@ export function BoardHeader({ roomId, connection, peerConnected }: {
   const [copyFailed, setCopyFailed] = useState(false);
 
   const copyRoomLink = async () => {
-    try {
-      await navigator.clipboard.writeText(`${window.location.origin}/b/${roomId}`);
+    if (await copyBoardLink(roomId)) {
       setCopied(true);
       setCopyFailed(false);
       window.setTimeout(() => { setCopied(false); setCopyFailed(false); }, 1800);
-    } catch {
+    } else {
       setCopied(false);
       setCopyFailed(true);
       window.setTimeout(() => setCopyFailed(false), 1800);
@@ -28,7 +29,8 @@ export function BoardHeader({ roomId, connection, peerConnected }: {
       <div className="board-title"><span className={`board-title-dot ${connection}`} /><span>Untitled board</span><span className="local-only-tag">{connection === "connected" ? peerConnected ? "PEER HERE" : "WAITING" : connection.toUpperCase()}</span></div>
       <div className="board-actions">
         <div className="room-code"><span>BOARD CODE</span><code>{roomId}</code></div>
-        <button className="share-button" onClick={() => void copyRoomLink()}>{copied ? "Copied!" : copyFailed ? "Copy failed" : "Share board"} <span aria-hidden="true">↗</span></button>
+        <button className="tour-replay" type="button" aria-label="Take the tour" title="Take the tour" onClick={onShowTour}>?</button>
+        <button className="share-button" data-tour="share" onClick={() => void copyRoomLink()}>{copied ? "Copied!" : copyFailed ? "Copy failed" : "Share board"} <span aria-hidden="true">↗</span></button>
       </div>
     </header>
   );

@@ -413,7 +413,7 @@ export function BoardCanvas({
 
   return (
     <section className="canvas-area" aria-label="Board workspace">
-      <div className={`canvas-stage cursor-${isSpaceDown ? "pan" : tool}`} ref={stageRef} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} onPointerLeave={hideCursor} onWheel={(event) => {
+      <div data-tour="canvas" className={`canvas-stage cursor-${isSpaceDown ? "pan" : tool}`} ref={stageRef} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} onPointerLeave={hideCursor} onWheel={(event) => {
         event.preventDefault();
         const rect = event.currentTarget.getBoundingClientRect();
         adjustZoom(event.deltaY < 0 ? 1.1 : 1 / 1.1, { x: event.clientX - rect.left, y: event.clientY - rect.top });

@@ -285,3 +285,26 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+
+/* First-run board tour */
+.tour-root { position: fixed; inset: 0; z-index: 1000; }
+.tour-blocker { position: absolute; inset: 0; }
+.tour-spotlight { position: fixed; border-radius: 10px; box-shadow: 0 0 0 9999px rgba(28, 31, 38, .55), 0 0 0 2px #3479ec; pointer-events: none; transition: top .2s, left .2s, width .2s, height .2s; }
+.tour-card { position: fixed; padding: 18px 18px 14px; border-radius: 12px; background: #fff; box-shadow: 0 18px 50px #1c1f2640; outline: 0; }
+.tour-card-docked { right: 12px; bottom: 12px; left: 12px; width: auto; }
+.tour-progress { color: #8d929b; font-size: 10px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; }
+.tour-card h2 { margin: 6px 0 6px; font-size: 16px; letter-spacing: -.02em; }
+.tour-card p { margin: 0 0 14px; color: #5f6672; font-size: 13px; line-height: 1.55; }
+.tour-copy { width: 100%; height: 38px; margin: 0 0 14px; border: 1px solid #c9d8f3; border-radius: 8px; background: #f3f7ff; color: #2868d6; font-size: 12px; font-weight: 620; cursor: pointer; }
+.tour-copy:hover { background: #e7effd; }
+.tour-actions { display: flex; align-items: center; gap: 8px; }
+.tour-spacer { flex: 1; }
+.tour-actions button { height: 34px; padding: 0 14px; border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer; }
+.tour-skip { border: 0; background: transparent; color: #8d929b; padding: 0 !important; }
+.tour-skip:hover { color: #505661; }
+.tour-back { border: 1px solid #e7e5df; background: #fff; color: #505661; }
+.tour-next { border: 0; background: #3479ec; color: #fff; }
+.tour-next:hover { background: #2868d6; }
+.tour-replay { width: 34px; height: 34px; border: 1px solid #e7e5df; border-radius: 50%; background: #fff; color: #656b74; font-size: 13px; font-weight: 650; cursor: pointer; }
+.tour-replay:hover { border-color: #c9d8f3; color: #2868d6; }
+@media (prefers-reduced-motion: reduce) { .tour-spotlight { transition: none; } }
