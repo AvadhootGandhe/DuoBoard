@@ -308,3 +308,9 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 .tour-replay { width: 34px; height: 34px; border: 1px solid #e7e5df; border-radius: 50%; background: #fff; color: #656b74; font-size: 13px; font-weight: 650; cursor: pointer; }
 .tour-replay:hover { border-color: #c9d8f3; color: #2868d6; }
 @media (prefers-reduced-motion: reduce) { .tour-spotlight { transition: none; } }
+
+/* Tab takeover prompt */
+.takeover-root { z-index: 1100; display: flex; align-items: center; justify-content: center; }
+.takeover-blocker { background: rgba(28, 31, 38, .55); }
+.takeover-card { position: relative; width: min(380px, calc(100vw - 24px)); }
+.takeover-leave { display: inline-flex; align-items: center; text-decoration: none; font-size: 12px; font-weight: 600; }

@@ -9,6 +9,8 @@ import {
 import type { ActiveStroke } from "./config";
 import { loadDocument, saveDocument, type PendingStroke } from "./localDocument";
 import { RealtimeSocket } from "./realtimeSocket";
+import { clearResumeHint, readResumeHint, saveResumeHint } from "./resumeHint";
+import type { TakeoverReason } from "./TakeoverDialog";
 
 type ConnectionState = "connecting" | "connected" | "disconnected" | "error";
 export interface RemoteCursor {
@@ -115,6 +117,8 @@ export function useLocalBoard(roomId: string) {
   const [remoteCursor, setRemoteCursor] = useState<RemoteCursor | null>(null);
   const [error, setError] = useState(loadedDocument.error ?? "");
   const [tabReady, setTabReady] = useState(false);
+  const [takeover, setTakeover] = useState<TakeoverReason | null>(null);
+  const takeoverActionRef = useRef<(() => void) | null>(null);
   const [hasJoined, setHasJoined] = useState(false);
   const participantRef = useRef("");
   const hasJoinedRef = useRef(false);
@@ -213,6 +217,8 @@ export function useLocalBoard(roomId: string) {
     socketRef.current = socket;
     let cancelled = false;
     let releaseTabLock: (() => void) | null = null;
+    let releaseStolenLock: (() => void) | null = null;
+    let lockName = "";
 
     const sync = (doc: SerializedDoc) => {
       if (!doc || !Array.isArray(doc.ops) || typeof doc.seq !== "number") {
@@ -248,7 +254,29 @@ export function useLocalBoard(roomId: string) {
           }
           if (!ack.ok) {
             setConnection("error");
-            setError(`Could not join this board (${ack.code}).`);
+            const hint = ack.code === "ROOM_FULL" && !token ? readResumeHint(roomId) : null;
+            if (hint) {
+              // Probably the same person in another tab: offer to move the seat here.
+              socket.disconnect();
+              takeoverActionRef.current = () => {
+                try {
+                  persistRoomToken(roomId, hint);
+                } catch (cause) {
+                  setError(`Could not save your room access token: ${cause instanceof Error ? cause.message : String(cause)}`);
+                  return;
+                }
+                setTakeover(null);
+                setError("");
+                setConnection("connecting");
+                socket.connect();
+              };
+              setTakeover("seat-taken");
+              return;
+            }
+            if (ack.code === "INVALID_ROOM") clearResumeHint(roomId);
+            setError(ack.code === "ROOM_FULL"
+              ? "This board already has two people."
+              : `Could not join this board (${ack.code}).`);
             return;
           }
           if (!ack.participantId || !ack.doc) {
@@ -260,6 +288,9 @@ export function useLocalBoard(roomId: string) {
           hasJoinedRef.current = true;
           setHasJoined(true);
           setError(loadedDocument.error && ack.doc.ops.length === 0 ? loadedDocument.error : "");
+          setTakeover(null);
+          const activeToken = ack.token ?? token;
+          if (activeToken) saveResumeHint(roomId, activeToken);
           if (ack.token) {
             try {
               persistRoomToken(roomId, ack.token);
@@ -328,8 +359,16 @@ export function useLocalBoard(roomId: string) {
     });
     socket.on("session:replaced", () => {
       setConnection("error");
-      setError("This participant session was opened in another browser tab. Close it and reload to reconnect.");
+      setPeerConnected(false);
+      setRemoteCursor(null);
       socket.disconnect();
+      takeoverActionRef.current = () => {
+        setTakeover(null);
+        setError("");
+        setConnection("connecting");
+        socket.connect();
+      };
+      setTakeover("moved");
     });
     const handleOffline = () => {
       if (!hasJoinedRef.current) return;
@@ -413,13 +452,27 @@ export function useLocalBoard(roomId: string) {
           tabIdentity = crypto.randomUUID();
           sessionStorage.setItem(tabIdentityKey, tabIdentity);
         }
-        const tabLock = acquireTabLock(`duoboard-room:${roomId}:${tabIdentity}`);
+        lockName = `duoboard-room:${roomId}:${tabIdentity}`;
+        const tabLock = acquireTabLock(lockName);
         releaseTabLock = tabLock.release;
         void tabLock.acquired.then((lockAcquired) => {
           if (cancelled) return;
           if (!lockAcquired) {
             setConnection("error");
-            setError("This board is already open in another copy of this tab. Close that tab before continuing here.");
+            takeoverActionRef.current = () => {
+              void navigator.locks.request(lockName, { mode: "exclusive", steal: true }, async () => {
+                if (cancelled) return;
+                setTabReady(true);
+                setTakeover(null);
+                setError("");
+                setConnection("connecting");
+                socket.connect();
+                await new Promise<void>((resolve) => { releaseStolenLock = resolve; });
+              }).catch(() => {
+                // Another tab stole the lock back; it will be told via session:replaced.
+              });
+            };
+            setTakeover("duplicate");
             return;
           }
           setTabReady(true);
@@ -441,6 +494,8 @@ export function useLocalBoard(roomId: string) {
       socket.removeAllListeners();
       socket.disconnect();
       releaseTabLock?.();
+      releaseStolenLock?.();
+      takeoverActionRef.current = null;
       outboxReplayActive.current = false;
       socketRef.current = null;
     };
@@ -598,6 +653,8 @@ export function useLocalBoard(roomId: string) {
     hideCursor,
     peerConnected,
     error,
+    takeover,
+    takeOver: () => takeoverActionRef.current?.(),
     canUndo: connection === "connected" && operations.some((op) => op.participantId === participantRef.current && op.status === "committed"),
     canRedo: connection === "connected" && (document.redo[participantRef.current]?.length ?? 0) > 0
   };

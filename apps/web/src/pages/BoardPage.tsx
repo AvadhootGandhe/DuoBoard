@@ -6,6 +6,7 @@ import { BoardHeader } from "../board/BoardHeader";
 import { BoardToolbar } from "../board/BoardToolbar";
 import { useLocalBoard } from "../board/useLocalBoard";
 import { COLORS } from "../board/config";
+import { TakeoverDialog } from "../board/TakeoverDialog";
 import { BoardTour } from "../tour/BoardTour";
 import { hasSeenTour, markTourSeen } from "../tour/tourStorage";
 
@@ -16,7 +17,7 @@ export default function BoardPage() {
   const [width, setWidth] = useState(4);
   const board = useLocalBoard(roomId);
   const [tourOpen, setTourOpen] = useState(false);
-  const boardReady = board.connection !== "connecting";
+  const boardReady = board.connection !== "connecting" && !board.takeover;
 
   useEffect(() => {
     if (boardReady && !hasSeenTour()) setTourOpen(true);
@@ -97,7 +98,8 @@ export default function BoardPage() {
         )}
         {board.error && <span className="board-error" role="alert">{board.error}</span>}
       </div>
-      {tourOpen && boardReady && (
+      {board.takeover && <TakeoverDialog reason={board.takeover} onSwitch={board.takeOver} />}
+      {tourOpen && boardReady && !board.takeover && (
         <BoardTour roomId={roomId} peerConnected={board.peerConnected} onClose={closeTour} />
       )}
     </main>

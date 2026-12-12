@@ -130,6 +130,42 @@ test("prevents a duplicated browser tab from reusing a participant seat", async 
     for (const [key, value] of items) sessionStorage.setItem(key, value);
   }, sessionStorageSnapshot);
   await secondTab.goto(page.url());
-  await expect(secondTab.locator(".board-error")).toContainText(/another copy of this tab/i);
+  const prompt = secondTab.getByRole("alertdialog", { name: /already open in another tab/i });
+  await expect(prompt).toBeVisible();
+  await prompt.getByRole("button", { name: /switch to this tab/i }).click();
+  await expect(secondTab.locator(".board-status")).toContainText(/connected/i);
+  await expect(page.getByRole("alertdialog", { name: /moved to another tab/i })).toBeVisible();
   await secondTab.close();
+});
+
+test("a new tab can take over a seat that is already open or recently closed", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /create.*board/i }).click();
+  await expect(page.locator(".board-status")).toContainText(/connected/i);
+
+  // Second tab in the same browser joins as the other participant.
+  const friendTab = await page.context().newPage();
+  await friendTab.goto(page.url());
+  await expect(friendTab.locator(".board-status")).toContainText(/connected/i);
+
+  // Third tab: board is full, but this browser already holds a seat, so offer to switch.
+  const thirdTab = await page.context().newPage();
+  await thirdTab.goto(page.url());
+  const prompt = thirdTab.getByRole("alertdialog", { name: /already open in another tab/i });
+  await expect(prompt).toBeVisible();
+  await prompt.getByRole("button", { name: /switch to this tab/i }).click();
+  await expect(thirdTab.locator(".board-status")).toContainText(/connected/i);
+  await expect(friendTab.getByRole("alertdialog", { name: /moved to another tab/i })).toBeVisible();
+
+  // The displaced tab can take it back.
+  await friendTab.getByRole("button", { name: /switch to this tab/i }).click();
+  await expect(friendTab.locator(".board-status")).toContainText(/connected/i);
+  await expect(thirdTab.getByRole("alertdialog", { name: /moved to another tab/i })).toBeVisible();
+
+  // Closing the active tab and opening a new one works immediately, with no 90 second wait.
+  await friendTab.close();
+  const fourthTab = await page.context().newPage();
+  await fourthTab.goto(page.url());
+  await fourthTab.getByRole("button", { name: /switch to this tab/i }).click();
+  await expect(fourthTab.locator(".board-status")).toContainText(/connected/i);
 });
