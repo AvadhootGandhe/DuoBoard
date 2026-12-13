@@ -314,3 +314,13 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 .takeover-blocker { background: rgba(28, 31, 38, .55); }
 .takeover-card { position: relative; width: min(380px, calc(100vw - 24px)); }
 .takeover-leave { display: inline-flex; align-items: center; text-decoration: none; font-size: 12px; font-weight: 600; }
+
+/* Backend wake-up gate */
+.backend-gate { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 24px; background: #fbfaf8; }
+.backend-card { display: flex; width: min(420px, 100%); flex-direction: column; align-items: center; gap: 22px; padding: 34px 28px; border: 1px solid #ebe9e4; border-radius: 14px; background: #fff; text-align: center; box-shadow: 0 18px 50px #4f46310c; }
+.backend-spinner { display: block; width: 30px; height: 30px; margin: 0 auto 16px; border: 3px solid #dfe8fb; border-top-color: #3479ec; border-radius: 50%; animation: backend-spin .9s linear infinite; }
+.backend-message { margin: 0; color: #3b414c; font-size: 15px; font-weight: 600; line-height: 1.5; }
+.backend-elapsed { margin: 8px 0 0; color: #8d929b; font-size: 12px; }
+.backend-retry { height: 38px; margin-top: 16px; padding: 0 18px; border: 0; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+@keyframes backend-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .backend-spinner { animation-duration: 3s; } }

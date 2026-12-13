@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router-dom";
+import { BackendGate } from "./components/BackendGate";
 import { AuthProvider } from "./auth/AuthContext";
 import AuthPage from "./auth/AuthPage";
 import BoardPage from "./pages/BoardPage";
@@ -35,6 +36,8 @@ const appWindow = window as Window & { __duoboardRoot?: Root };
 appWindow.__duoboardRoot ??= createRoot(container);
 appWindow.__duoboardRoot.render(
   <StrictMode>
-    <App />
+    <BackendGate>
+      <App />
+    </BackendGate>
   </StrictMode>
 );
