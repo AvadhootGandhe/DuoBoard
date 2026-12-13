@@ -504,15 +504,18 @@ def process_event(room_id, participant_id, channel_name, event, payload, at=None
                 if points[start * 2:start * 2 + overlap * 2] != payload["points"][:overlap * 2]:
                     return {"ok": False, "code": "BAD_PAYLOAD"}, []
                 points.extend(payload["points"][overlap * 2:])
-            else:
+            elif current["tool"] in {"pencil", "eraser"}:
                 if points[-2:] != payload["end"]:
                     points.extend(payload["end"])
+            else:
+                # Shapes keep exactly [start, end]; every update replaces the previous end point.
+                points = points[:2] + list(payload["end"])
             if len(points) // 2 > POINTS_PER_OP:
                 return {"ok": False, "code": "NEEDS_PUT"}, []
             added = len(points) // 2 - len(current["points"]) // 2
             if _point_count(snapshot) + added > TOTAL_POINTS_PER_ROOM:
                 return {"ok": False, "code": "LIMIT_REACHED"}, []
-            if not added:
+            if points == current["points"]:
                 return {"ok": True}, []
             op = {**current, "points": points}
             _upsert(snapshot, op)

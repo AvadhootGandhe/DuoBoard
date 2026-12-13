@@ -267,6 +267,45 @@ class BackendTests(TransactionTestCase):
         saved = await RoomRecord.objects.aget(room_id=created["roomId"])
         self.assertIsNone(saved.snapshot["seats"][0])
 
+    async def test_shape_updates_replace_the_end_point_and_commit(self):
+        created = await self._create_room()
+        joined = await asyncio.to_thread(join_room, created["roomId"], created["token"], "shape-channel")
+        participant_id = joined["seat"]["participantId"]
+        op_id = "6a6843f8-893c-4c48-b730-e3a12f2c2d5a"
+
+        def send(event, payload):
+            return process_event(created["roomId"], participant_id, "shape-channel", event, payload)
+
+        for tool in ("rect", "line", "circle"):
+            op_id = f"6a6843f8-893c-4c48-b730-e3a12f2c2d{ord(tool[0]) % 100:02d}"
+            ack, _ = await asyncio.to_thread(send, "drawing:begin", {
+                "opId": op_id, "tool": tool, "color": "#20242c", "width": 4, "x": 10.5, "y": 10.25
+            })
+            self.assertTrue(ack["ok"], tool)
+            # A drag sends many "end" updates; each one must replace the previous end point.
+            for end in ([10.5, 10.25], [20.5, 30.25], [40.5, 50.25], [60.5, 70.25]):
+                ack, _ = await asyncio.to_thread(send, "drawing:update", {"opId": op_id, "end": end})
+                self.assertTrue(ack["ok"], tool)
+            ack, broadcasts = await asyncio.to_thread(send, "drawing:end", {"opId": op_id, "total": 2})
+            self.assertTrue(ack["ok"], (tool, ack))
+            self.assertEqual(broadcasts[0][1]["points"], [10.5, 10.25, 60.5, 70.25])
+
+    async def test_shape_click_without_drag_still_commits(self):
+        created = await self._create_room()
+        joined = await asyncio.to_thread(join_room, created["roomId"], created["token"], "click-channel")
+        participant_id = joined["seat"]["participantId"]
+        op_id = "6a6843f8-893c-4c48-b730-e3a12f2c2d5b"
+
+        def send(event, payload):
+            return process_event(created["roomId"], participant_id, "click-channel", event, payload)
+
+        await asyncio.to_thread(send, "drawing:begin", {
+            "opId": op_id, "tool": "rect", "color": "#20242c", "width": 4, "x": 5, "y": 6
+        })
+        await asyncio.to_thread(send, "drawing:update", {"opId": op_id, "end": [5, 6]})
+        ack, _ = await asyncio.to_thread(send, "drawing:end", {"opId": op_id, "total": 2})
+        self.assertTrue(ack["ok"], ack)
+
     async def test_unhashable_protocol_and_snapshot_fields_fail_validation(self):
         from duoboard.protocol import BadPayload, validate_payload
 

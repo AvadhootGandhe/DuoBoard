@@ -215,3 +215,35 @@ test("my finished stroke stays visible while the slow server confirms it", async
   expect(await canvasAlpha(page, sampleX, sampleY)).toBeGreaterThan(0);
   await guestContext.close();
 });
+
+for (const tool of ["Rectangle", "Line", "Circle"]) {
+  test(`${tool} shapes stay on the board for me and my friend`, async ({ browser, page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: /create.*board/i }).click();
+    await expect(page.locator(".board-status")).toContainText(/connected/i);
+    const guestContext = await browser.newContext();
+    const guestPage = await guestContext.newPage();
+    await guestPage.goto(page.url());
+    await expect(guestPage.locator(".board-status")).toContainText(/connected/i);
+
+    await page.getByRole("button", { name: new RegExp(tool) }).click();
+    const bounds = await page.locator(".canvas-stage").boundingBox();
+    if (!bounds) throw new Error("Board canvas is not visible");
+    const x1 = bounds.x + 150, y1 = bounds.y + 150, x2 = bounds.x + 330, y2 = bounds.y + 270;
+    await page.mouse.move(x1, y1);
+    await page.mouse.down();
+    await page.mouse.move(x2, y2, { steps: 10 });
+    await page.mouse.up();
+
+    // A pixel that lies on the outline of each shape.
+    const sample = tool === "Line" ? { x: (x1 + x2) / 2 - bounds.x, y: (y1 + y2) / 2 - bounds.y }
+      : tool === "Rectangle" ? { x: (x1 + x2) / 2 - bounds.x, y: y1 - bounds.y }
+        : { x: x1 - bounds.x + Math.hypot(x2 - x1, y2 - y1), y: y1 - bounds.y };
+    await expect.poll(() => canvasAlpha(guestPage, sample.x, sample.y)).toBeGreaterThan(0);
+    await page.waitForTimeout(1000); // long enough for the server to confirm or reject it
+    expect(await canvasAlpha(page, sample.x, sample.y)).toBeGreaterThan(0);
+    expect(await canvasAlpha(guestPage, sample.x, sample.y)).toBeGreaterThan(0);
+    await expect(page.locator(".board-error")).toHaveCount(0);
+    await guestContext.close();
+  });
+}
