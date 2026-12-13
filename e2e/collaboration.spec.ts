@@ -169,3 +169,49 @@ test("a new tab can take over a seat that is already open or recently closed", a
   await fourthTab.getByRole("button", { name: /switch to this tab/i }).click();
   await expect(fourthTab.locator(".board-status")).toContainText(/connected/i);
 });
+
+test("my finished stroke stays visible while the slow server confirms it", async ({ browser, page }) => {
+  let serverDelayMs = 0;
+  await page.routeWebSocket(/\/ws\//, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((message) => server.send(message));
+    server.onMessage((message) => {
+      if (serverDelayMs > 0) setTimeout(() => ws.send(message), serverDelayMs);
+      else ws.send(message);
+    });
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: /create.*board/i }).click();
+  await expect(page.locator(".board-status")).toContainText(/connected/i);
+  const guestContext = await browser.newContext();
+  const guestPage = await guestContext.newPage();
+  await guestPage.goto(page.url());
+  await expect(guestPage.locator(".board-status")).toContainText(/connected/i);
+
+  const bounds = await page.locator(".canvas-stage").boundingBox();
+  if (!bounds) throw new Error("Board canvas is not visible");
+  const y = Math.round(bounds.y + 150);
+  const startX = Math.round(bounds.x + 120);
+  const endX = Math.round(bounds.x + 320);
+  const sampleX = Math.round((startX + endX) / 2 - bounds.x);
+  const sampleY = y - bounds.y;
+
+  serverDelayMs = 1500; // everything the server sends back to the drawer is now slow
+  await page.mouse.move(startX, y);
+  await page.mouse.down();
+  await page.mouse.move(endX, y, { steps: 8 });
+  await page.mouse.up();
+
+  // Right after release the server has not echoed anything yet, but my stroke must already be there.
+  expect(await canvasAlpha(page, sampleX, sampleY)).toBeGreaterThan(0);
+  await page.waitForTimeout(600);
+  expect(await canvasAlpha(page, sampleX, sampleY)).toBeGreaterThan(0);
+
+  // The friend still receives it, and mine stays after the confirmation arrives.
+  await expect.poll(() => canvasAlpha(guestPage, sampleX, sampleY)).toBeGreaterThan(0);
+  serverDelayMs = 0;
+  await page.waitForTimeout(2200);
+  expect(await canvasAlpha(page, sampleX, sampleY)).toBeGreaterThan(0);
+  await guestContext.close();
+});

@@ -9,6 +9,7 @@ import {
 import type { ActiveStroke } from "./config";
 import { loadDocument, saveDocument, type PendingStroke } from "./localDocument";
 import { RealtimeSocket } from "./realtimeSocket";
+import { optimisticDrawOps } from "./optimisticOps";
 import { clearResumeHint, readResumeHint, saveResumeHint } from "./resumeHint";
 import type { TakeoverReason } from "./TakeoverDialog";
 
@@ -128,6 +129,8 @@ export function useLocalBoard(roomId: string) {
   const sentPointCounts = useRef(new Map<string, number>());
   const shapeStrokeIds = useRef(new Set<string>());
   const outboxReplayActive = useRef(false);
+  // Finished by me, not yet confirmed by the server: keep showing them so they never blink out.
+  const optimisticStrokes = useRef(new Map<string, PendingStroke>());
   const lastCursorSentAt = useRef(-Infinity);
 
   const sendCursor = useCallback((x: number, y: number, drawing: boolean) => {
@@ -226,6 +229,8 @@ export function useLocalBoard(roomId: string) {
         return;
       }
       documentRef.current = documentFromServer(doc);
+      // A fresh snapshot is authoritative: nothing the server doesn't know about stays on screen.
+      optimisticStrokes.current.clear();
       setVersion((current) => current + 1);
     };
 
@@ -345,6 +350,7 @@ export function useLocalBoard(roomId: string) {
         });
     });
     socket.on("disconnect", () => {
+      optimisticStrokes.current.clear();
       setConnection("disconnected");
       setPeerConnected(false);
       setRemoteCursor(null);
@@ -425,6 +431,7 @@ export function useLocalBoard(roomId: string) {
         activeStrokeIds.current.delete(op.id);
         sentPointCounts.current.delete(op.id);
         shapeStrokeIds.current.delete(op.id);
+        optimisticStrokes.current.delete(op.id);
       }
       apply({ type: "upsert", op });
     };
@@ -552,7 +559,18 @@ export function useLocalBoard(roomId: string) {
   const commitStroke = useCallback((stroke: ActiveStroke) => {
     if (connection === "connected") {
       updateStroke(stroke.opId, stroke.points);
-      emit("drawing:end", { opId: stroke.opId, total: stroke.points.length / 2 });
+      optimisticStrokes.current.set(stroke.opId, {
+        opId: stroke.opId,
+        tool: stroke.tool,
+        color: stroke.color,
+        width: stroke.width,
+        points: [...stroke.points]
+      });
+      setVersion((current) => current + 1);
+      emit("drawing:end", { opId: stroke.opId, total: stroke.points.length / 2 }, (ack) => {
+        // Only an explicit rejection removes it; a timeout may still land, so keep showing it.
+        if (ack && !ack.ok && optimisticStrokes.current.delete(stroke.opId)) setVersion((current) => current + 1);
+      });
       return;
     }
     if (!hasJoinedRef.current) return;
@@ -577,6 +595,7 @@ export function useLocalBoard(roomId: string) {
     sentPointCounts.current.delete(opId);
     shapeStrokeIds.current.delete(opId);
     pendingCancelIds.current.add(opId);
+    if (optimisticStrokes.current.delete(opId)) setVersion((current) => current + 1);
     if (connection !== "connected") return;
     emit("drawing:cancel", { opId }, (ack) => {
       if (ack?.ok || ack?.code === "NOTHING_TO_DO") pendingCancelIds.current.delete(opId);
@@ -630,7 +649,14 @@ export function useLocalBoard(roomId: string) {
         status: "committed"
       };
     });
-  const operations = [...visibleOperations, ...queuedOperations].sort((a, b) => a.seq - b.seq);
+  const confirmedOperations = [...visibleOperations, ...queuedOperations];
+  const optimisticOperations = optimisticDrawOps(
+    optimisticStrokes.current.values(),
+    new Set([...visibleIds, ...queuedOperations.map((op) => op.id)]),
+    participantRef.current,
+    document.seq + queuedOperations.length
+  );
+  const operations = [...confirmedOperations, ...optimisticOperations].sort((a, b) => a.seq - b.seq);
   return {
     document,
     version,
@@ -655,7 +681,7 @@ export function useLocalBoard(roomId: string) {
     error,
     takeover,
     takeOver: () => takeoverActionRef.current?.(),
-    canUndo: connection === "connected" && operations.some((op) => op.participantId === participantRef.current && op.status === "committed"),
+    canUndo: connection === "connected" && confirmedOperations.some((op) => op.participantId === participantRef.current && op.status === "committed"),
     canRedo: connection === "connected" && (document.redo[participantRef.current]?.length ?? 0) > 0
   };
 }
